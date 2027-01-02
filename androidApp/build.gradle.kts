@@ -190,6 +190,8 @@ dependencies {
   debugImplementation(libs.leakcanary)
 
   implementation(project(":shared"))
+  implementation(project(":overlayEngine"))
+  testImplementation(kotlin("test-junit"))
   api(project(":core:data"))
   implementation(libs.kotlininject.runtime)
   ksp(libs.kotlininject.compiler)

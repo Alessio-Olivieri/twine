@@ -38,6 +38,8 @@ import dev.sasikanth.rss.reader.di.ApplicationComponent
 import dev.sasikanth.rss.reader.di.scopes.ActivityScope
 import dev.sasikanth.rss.reader.media.tts.AndroidTtsSplitConfirmationBridge
 import dev.sasikanth.rss.reader.notifications.PermissionRequestBridge
+import dev.sasikanth.rss.reader.overlay.TwineOverlayReaderReturnBridge
+import dev.sasikanth.rss.reader.overlay.TwineOverlayService
 import dev.sasikanth.rss.reader.platform.PlatformComponent
 import dev.sasikanth.rss.reader.share.ShareComponent
 import dev.sasikanth.rss.reader.utils.ExternalUriHandler
@@ -50,6 +52,7 @@ import me.tatarka.inject.annotations.Provides
 class MainActivity : ComponentActivity() {
 
   private var hasOutgoingActivityLaunch = false
+  private var launchedFromOverlay = false
 
   private val permissionLauncher =
     registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
@@ -95,6 +98,7 @@ class MainActivity : ComponentActivity() {
         intent.data = null
       }
     }
+    launchedFromOverlay = intent.getBooleanExtra(TwineOverlayService.EXTRA_FROM_OVERLAY, false)
 
     val activityComponent = ActivityComponent::class.create(activity = this)
 
@@ -114,6 +118,7 @@ class MainActivity : ComponentActivity() {
           WindowCompat.getInsetsController(window, window.decorView)
             .isAppearanceLightNavigationBars = isLightNavBar
         },
+        ::finishOverlayReader,
       )
     }
   }
@@ -121,6 +126,7 @@ class MainActivity : ComponentActivity() {
   override fun onNewIntent(intent: android.content.Intent) {
     super.onNewIntent(intent)
     setIntent(intent)
+    launchedFromOverlay = intent.getBooleanExtra(TwineOverlayService.EXTRA_FROM_OVERLAY, false)
     intent.data?.let {
       ExternalUriHandler.onNewUri(it.toString())
       intent.data = null
@@ -185,6 +191,15 @@ class MainActivity : ComponentActivity() {
         readerApplication.applyPendingAppIconIfNeeded()
       }
     }
+  }
+
+  private fun finishOverlayReader(): Boolean {
+    if (!launchedFromOverlay || isFinishing) return false
+    finish()
+    if (!isFinishing) return false
+    launchedFromOverlay = false
+    TwineOverlayReaderReturnBridge.notifyReaderClosed()
+    return true
   }
 
   private fun shouldFlushPendingAppIcon(): Boolean {

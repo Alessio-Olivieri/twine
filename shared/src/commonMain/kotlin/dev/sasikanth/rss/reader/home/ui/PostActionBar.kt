@@ -286,25 +286,27 @@ internal fun PostActionBar(
       }
     }
 
-    PostActions(
-      postLink = sourceSummary.postLink,
-      postBookmarked = sourceSummary.postBookmarked,
-      postRead = sourceSummary.postRead,
-      config = config,
-      commentsLink = sourceSummary.commentsLink,
-      showDropdown = showDropdown,
-      alwaysShowMarkAsUnread = alwaysShowMarkAsUnread,
-      hideMarkAsOptions = hideMarkAsOptions,
-      onDropdownChange = onDropdownChange,
-      onBookmarkClick = actions.onBookmarkClick,
-      onCommentsClick = actions.onCommentsClick,
-      togglePostReadClick = { actions.onToggleRead(!sourceSummary.postRead) },
-      actionLabels = actionLabels,
-      onMarkAboveAsRead = actions.onMarkAboveAsRead,
-      onMarkBelowAsRead = actions.onMarkBelowAsRead,
-      audioDownloadStatus = audioDownloadStatus,
-      onAudioDownloadAction = onAudioDownloadAction,
-    )
+    if (config.showPostActions) {
+      PostActions(
+        postLink = sourceSummary.postLink,
+        postBookmarked = sourceSummary.postBookmarked,
+        postRead = sourceSummary.postRead,
+        config = config,
+        commentsLink = sourceSummary.commentsLink,
+        showDropdown = showDropdown,
+        alwaysShowMarkAsUnread = alwaysShowMarkAsUnread,
+        hideMarkAsOptions = hideMarkAsOptions,
+        onDropdownChange = onDropdownChange,
+        onBookmarkClick = actions.onBookmarkClick,
+        onCommentsClick = actions.onCommentsClick,
+        togglePostReadClick = { actions.onToggleRead(!sourceSummary.postRead) },
+        actionLabels = actionLabels,
+        onMarkAboveAsRead = actions.onMarkAboveAsRead,
+        onMarkBelowAsRead = actions.onMarkBelowAsRead,
+        audioDownloadStatus = audioDownloadStatus,
+        onAudioDownloadAction = onAudioDownloadAction,
+      )
+    }
   }
 }
 
@@ -820,6 +822,7 @@ data class PostMetadataConfig(
   val showUnreadIndicator: Boolean,
   val showToggleReadUnreadOption: Boolean,
   val enablePostSource: Boolean,
+  val showPostActions: Boolean = true,
 ) {
 
   companion object {
@@ -829,6 +832,7 @@ data class PostMetadataConfig(
         showUnreadIndicator = true,
         showToggleReadUnreadOption = true,
         enablePostSource = true,
+        showPostActions = true,
       )
   }
 }

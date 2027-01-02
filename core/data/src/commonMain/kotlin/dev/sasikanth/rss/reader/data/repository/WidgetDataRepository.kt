@@ -149,6 +149,18 @@ class WidgetDataRepository(
     }
   }
 
+  suspend fun overlayUnreadPostsBlocking(numberOfPosts: Int): List<ResolvedPost> =
+    withContext(dispatchersProvider.databaseRead) {
+      postQueries
+        .widgetUnreadPosts(
+          numberOfPosts = numberOfPosts.toLong(),
+          offset = 0,
+          sessionPostIds = emptyList(),
+          mapper = ::mapToResolvedPost,
+        )
+        .executeAsList()
+    }
+
   fun unreadPostsPager(
     sessionPostIds: List<String> = emptyList()
   ): PagingSource<Int, ResolvedPost> {
@@ -160,60 +172,62 @@ class WidgetDataRepository(
           numberOfPosts = limit,
           offset = offset,
           sessionPostIds = sessionPostIds,
-          mapper = {
-            id,
-            sourceId,
-            title,
-            description,
-            imageUrl,
-            audioUrl,
-            date,
-            createdAt,
-            link,
-            commentsLink,
-            flags,
-            remoteId,
-            feedName,
-            feedIcon,
-            feedHomepageLink,
-            alwaysFetchSourceArticle,
-            showFeedFavIcon: Boolean,
-            feedContentReadingTime: Long?,
-            articleContentReadingTime: Long?,
-            seedColor: Long?,
-            audioProgress: Long,
-            audioDuration: Long,
-            feedCoverArtUrl: String?,
-            feedLink: String ->
-            ResolvedPost(
-              id = id,
-              sourceId = sourceId,
-              title = title,
-              description = description,
-              imageUrl = imageUrl,
-              audioUrl = audioUrl,
-              date = date,
-              createdAt = createdAt,
-              link = link,
-              commentsLink = commentsLink,
-              flags = flags,
-              feedName = feedName,
-              feedIcon = feedIcon,
-              feedHomepageLink = feedHomepageLink,
-              alwaysFetchFullArticle = alwaysFetchSourceArticle,
-              showFeedFavIcon = showFeedFavIcon,
-              feedContentReadingTime = feedContentReadingTime?.toInt(),
-              articleContentReadingTime = articleContentReadingTime?.toInt(),
-              seedColor = seedColor?.toInt(),
-              remoteId = remoteId,
-              audioProgress = audioProgress,
-              audioDuration = audioDuration,
-              feedCoverArtUrl = feedCoverArtUrl,
-              feedLink = feedLink,
-            )
-          },
+          mapper = ::mapToResolvedPost,
         )
       },
     )
   }
+
+  private fun mapToResolvedPost(
+    id: String,
+    sourceId: String,
+    title: String,
+    description: String,
+    imageUrl: String?,
+    audioUrl: String?,
+    date: Instant,
+    createdAt: Instant,
+    link: String,
+    commentsLink: String?,
+    flags: Set<PostFlag>,
+    remoteId: String?,
+    feedName: String,
+    feedIcon: String,
+    feedHomepageLink: String,
+    alwaysFetchSourceArticle: Boolean,
+    showFeedFavIcon: Boolean,
+    feedContentReadingTime: Long?,
+    articleContentReadingTime: Long?,
+    seedColor: Long?,
+    audioProgress: Long,
+    audioDuration: Long,
+    feedCoverArtUrl: String?,
+    feedLink: String,
+  ) =
+    ResolvedPost(
+      id = id,
+      sourceId = sourceId,
+      title = title,
+      description = description,
+      imageUrl = imageUrl,
+      audioUrl = audioUrl,
+      date = date,
+      createdAt = createdAt,
+      link = link,
+      commentsLink = commentsLink,
+      flags = flags,
+      feedName = feedName,
+      feedIcon = feedIcon,
+      feedHomepageLink = feedHomepageLink,
+      alwaysFetchFullArticle = alwaysFetchSourceArticle,
+      showFeedFavIcon = showFeedFavIcon,
+      feedContentReadingTime = feedContentReadingTime?.toInt(),
+      articleContentReadingTime = articleContentReadingTime?.toInt(),
+      seedColor = seedColor?.toInt(),
+      remoteId = remoteId,
+      audioProgress = audioProgress,
+      audioDuration = audioDuration,
+      feedCoverArtUrl = feedCoverArtUrl,
+      feedLink = feedLink,
+    )
 }

@@ -1,0 +1,5 @@
+
+Revision: a661b17b785c2261a3fa2888850e89441027fda7
+e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855  overlay-phase2-baseline.patch
+868e3841178bdb1ef89e92c244f4ecca130eed9a536cbca0411573439f5d5b32  overlay-phase2-baseline.tar.gz
+overlayPrototype-debug.apk  aabf8edff545185ed144fee78dc9104ff31e976906e1d0bf148ad1f07de087f9

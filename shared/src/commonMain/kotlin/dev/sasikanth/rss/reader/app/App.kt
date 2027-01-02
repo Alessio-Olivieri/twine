@@ -280,6 +280,7 @@ fun App(
   @Assisted onThemeChange: (useDarkTheme: Boolean) -> Unit,
   @Assisted toggleLightStatusBar: (isLightStatusBar: Boolean) -> Unit,
   @Assisted toggleLightNavBar: (isLightNavBar: Boolean) -> Unit,
+  @Assisted finishOverlayReader: () -> Boolean,
 ) {
   setSingletonImageLoaderFactory { imageLoader }
 
@@ -1051,6 +1052,7 @@ fun App(
                 foldablePaneHostState = foldablePaneHostState,
                 readerInitialAppearance = readerInitialAppearanceState,
                 washDimState = rootWashDimState,
+                finishOverlayReader = finishOverlayReader,
               )
 
               addFeedScreen(addFeedViewModel = addFeedViewModel, navigator = navigator)
@@ -2052,6 +2054,7 @@ typealias App =
     onThemeChange: (useDarkTheme: Boolean) -> Unit,
     toggleLightStatusBar: (isLightStatusBar: Boolean) -> Unit,
     toggleLightNavBar: (isLightNavBar: Boolean) -> Unit,
+    finishOverlayReader: () -> Boolean,
   ) -> Unit
 
 private class FloatRef(var value: Float)

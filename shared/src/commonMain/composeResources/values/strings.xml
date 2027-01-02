@@ -1024,4 +1024,8 @@
   <string name="trayQuitTwine">Quit Twine</string>
   <string name="menuCloseWindow">Close window</string>
   <string name="menuQuit">Quit</string>
+  <string name="overlayLatestUnread">Latest unread</string>
+  <string name="overlayLoading">Loading cached articles</string>
+  <string name="overlayNoPosts">No cached unread articles</string>
+  <string name="overlaySnapshotFailed">Cached articles could not be loaded</string>
 </resources>

@@ -19,6 +19,7 @@ kotlinx_serialization_json = "1.13.0"
 kotlinx_io = "0.9.3"
 androidx_activity = "1.13.1"
 androidx_core = "1.20.0"
+androidx_dynamicanimation = "1.1.0"
 androidx_collection = "1.7.0"
 androidx_test_runner = "1.7.0"
 androidx_test_rules = "1.7.0"
@@ -116,6 +117,7 @@ sqldelight_sqlite_dialect = { module = "app.cash.sqldelight:sqlite-3-35-dialect"
 androidx_activity_compose = { module = "androidx.activity:activity-compose", version.ref = "androidx_activity" }
 androidx_graphics_shapes = { module = "androidx.graphics:graphics-shapes", version.ref = "androidx_graphics_shapes" }
 androidx_core = { module = "androidx.core:core-ktx", version.ref = "androidx_core" }
+androidx_dynamicanimation = { module = "androidx.dynamicanimation:dynamicanimation", version.ref = "androidx_dynamicanimation" }
 androidx_collection = { module = "androidx.collection:collection", version.ref = "androidx_collection" }
 androidx_test_runner = { module = "androidx.test:runner", version.ref = "androidx_test_runner" }
 androidx_test_rules = { module = "androidx.test:rules", version.ref = "androidx_test_rules" }
@@ -178,6 +180,7 @@ detekt_compose_rules = { module = "io.nlopez.compose.rules:detekt", version.ref 
 
 [plugins]
 android_application = { id = "com.android.application", version.ref = "android_gradle_plugin" }
+android_classic_library = { id = "com.android.library", version.ref = "android_gradle_plugin" }
 android_dynamic_feature = { id = "com.android.dynamic-feature", version.ref = "android_gradle_plugin" }
 android_library = { id = "com.android.kotlin.multiplatform.library", version.ref = "android_gradle_plugin" }
 kotlin_multiplatform = { id = "org.jetbrains.kotlin.multiplatform", version.ref = "kotlin" }

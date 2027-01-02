@@ -469,6 +469,7 @@ fun main() {
           { /* Handle theme change if needed */ },
           { /* No-op on desktop */ },
           { /* No-op on desktop */ },
+          { false },
         )
       }
     }

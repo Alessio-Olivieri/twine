@@ -23,6 +23,7 @@ plugins {
   alias(libs.plugins.kotlin.multiplatform).apply(false)
   alias(libs.plugins.android.application).apply(false)
   alias(libs.plugins.android.dynamic.feature).apply(false)
+  alias(libs.plugins.android.classic.library).apply(false)
   alias(libs.plugins.android.library).apply(false)
   alias(libs.plugins.compose).apply(false)
   alias(libs.plugins.spotless).apply(false)
@@ -38,7 +39,7 @@ subprojects {
     compilerOptions { freeCompilerArgs.add("-Xskip-prerelease-check") }
   }
 
-  if (path in setOf(":shared", ":androidApp", ":desktopApp")) {
+  if (path in setOf(":shared", ":androidApp", ":desktopApp", ":overlayEngine")) {
     apply(plugin = rootProject.libs.plugins.detekt.get().pluginId)
     dependencies { add("detektPlugins", rootProject.libs.detekt.compose.rules) }
     configure<DetektExtension> {

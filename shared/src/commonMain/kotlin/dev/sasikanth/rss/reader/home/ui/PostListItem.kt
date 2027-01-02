@@ -231,7 +231,8 @@ internal fun PostListItem(
     }
 
   ContextMenuHost(
-    enabled = LocalHasPointer.current || contextMenuOffset != null,
+    enabled =
+      postMetadataConfig.showPostActions && (LocalHasPointer.current || contextMenuOffset != null),
     modifier = modifier,
     contextMenuOffset = contextMenuOffset,
     postLink = item.link,
@@ -258,11 +259,21 @@ internal fun PostListItem(
           .padding(contentPadding)
           .padding(horizontal = PostItemHighlightHorizontalPadding)
           .clip(PostItemShape)
-          .combinedClickable(onClick = actions.onClick, onLongClick = { showDropdown = true })
-          .onPointerContextMenu { offset ->
-            contextMenuOffset = offset
-            showDropdown = true
-          }
+          .combinedClickable(
+            onClick = actions.onClick,
+            onLongClick =
+              if (postMetadataConfig.showPostActions) ({ showDropdown = true }) else null,
+          )
+          .then(
+            if (postMetadataConfig.showPostActions) {
+              Modifier.onPointerContextMenu { offset ->
+                contextMenuOffset = offset
+                showDropdown = true
+              }
+            } else {
+              Modifier
+            }
+          )
           .drawBehind {
             val currentHighlightAlpha = highlightAlpha.value
             if (currentHighlightAlpha > 0f) {

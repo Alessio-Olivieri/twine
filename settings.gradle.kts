@@ -56,6 +56,8 @@ val includeTtsFeature =
 
 include(":androidApp")
 
+include(":overlayEngine")
+
 if (includeTtsFeature) {
   include(":feature:tts")
 }

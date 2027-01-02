@@ -511,6 +511,7 @@ internal fun EntryProviderScope<NavKey>.readerScreen(
   isFoldablePaneLayout: State<Boolean>,
   foldablePaneHostState: FoldablePaneHostState,
   readerInitialAppearance: State<ReaderInitialAppearance>,
+  finishOverlayReader: () -> Boolean,
   washDimState: ContentWashDimState? = null,
 ) {
   val readerMetadata =
@@ -570,12 +571,20 @@ internal fun EntryProviderScope<NavKey>.readerScreen(
             if (isReaderPaneExpanded.value) {
               isReaderPaneExpanded.value = false
             } else {
-              navigator.goBack()
+              exitReader(
+                fromScreen = route.readerScreenArgs.fromScreen,
+                finishOverlayReader = finishOverlayReader,
+                fallback = { navigator.goBack() },
+              )
             }
           },
           onClose = {
             isReaderPaneExpanded.value = false
-            navigator.goBack()
+            exitReader(
+              fromScreen = route.readerScreenArgs.fromScreen,
+              finishOverlayReader = finishOverlayReader,
+              fallback = { navigator.goBack() },
+            )
           },
           openPaywall = { navigator.navigate(Screen.Paywall) },
           openCurrentlyPlaying = openCurrentlyPlaying,
@@ -619,6 +628,16 @@ internal fun EntryProviderScope<NavKey>.readerScreen(
         )
       }
     }
+  }
+}
+
+internal fun exitReader(
+  fromScreen: FromScreen,
+  finishOverlayReader: () -> Boolean,
+  fallback: () -> Unit,
+) {
+  if (fromScreen != FromScreen.UnreadWidget || !finishOverlayReader()) {
+    fallback()
   }
 }
 
