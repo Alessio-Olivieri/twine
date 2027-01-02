@@ -15,9 +15,16 @@
  */
 package dev.sasikanth.rss.reader.overlay
 
+import android.app.ActivityOptions
+import android.app.PendingIntent
+import android.content.ActivityNotFoundException
+import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
+import android.os.Build
 import android.os.Bundle
+import android.provider.Settings
 import android.view.View
 import android.widget.FrameLayout
 import androidx.compose.runtime.collectAsState
@@ -33,9 +40,7 @@ import androidx.savedstate.SavedStateRegistryController
 import androidx.savedstate.SavedStateRegistryOwner
 import coil3.ImageLoader
 import coil3.compose.setSingletonImageLoaderFactory
-import dev.sasikanth.rss.reader.MainActivity
 import dev.sasikanth.rss.reader.ReaderApplication
-import dev.sasikanth.rss.reader.app.Screen
 import dev.sasikanth.rss.reader.core.model.local.ResolvedPost
 import dev.sasikanth.rss.reader.home.overlay.OverlayFeedAppearance
 import dev.sasikanth.rss.reader.home.overlay.OverlayFeedError
@@ -44,7 +49,7 @@ import dev.sasikanth.rss.reader.home.overlay.OverlayScrollAnchor
 import dev.sasikanth.rss.reader.home.overlay.TwineOverlayFeed
 import dev.sasikanth.rss.reader.overlay.engine.OverlayContentDisposer
 import dev.sasikanth.rss.reader.overlay.engine.OverlayContentFactory
-import dev.sasikanth.rss.reader.reader.ReaderScreenArgs
+import java.net.URI
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -90,20 +95,16 @@ private class TwineOverlayContentSession(private val context: Context) {
   private val component = application.appComponent
   private val controller = TwineOverlayContentController(context)
   private var host: TwineOverlayContentHost? = null
-  private var unregisterReaderReturn: (() -> Unit)? = null
 
   val view = FrameLayout(context)
 
   fun start() {
-    unregisterReaderReturn = TwineOverlayReaderReturnBridge.register(controller::refresh)
     controller.loadInitialSnapshot()
     prewarmHost()
   }
 
   fun dispose(view: View) {
     disposeHost()
-    unregisterReaderReturn?.invoke()
-    unregisterReaderReturn = null
     controller.dispose()
     check(view === this.view)
   }
@@ -266,7 +267,7 @@ internal class TwineOverlayContentController(private val context: Context) {
     _state.update { it.copy(anchor = anchor) }
   }
 
-  fun openPost(post: ResolvedPost, index: Int) {
+  fun openPost(post: ResolvedPost) {
     scope.launch {
       val currentPost = component.rssRepository.resolvedPostById(post.id)
       if (currentPost == null) {
@@ -274,19 +275,22 @@ internal class TwineOverlayContentController(private val context: Context) {
         return@launch
       }
 
-      val readerArgs =
-        ReaderScreenArgs(
-          postIndex = index,
-          postId = currentPost.id,
-          fromScreen = ReaderScreenArgs.FromScreen.UnreadWidget,
-        )
-      val uri = Screen.Reader(readerArgs).toRoute().toUri()
-      val intent =
-        Intent(Intent.ACTION_VIEW, uri, context, MainActivity::class.java).apply {
-          addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-          putExtra(TwineOverlayService.EXTRA_FROM_OVERLAY, true)
-        }
-      context.startActivity(intent)
+      dispatchOverlayArticle(
+        postId = currentPost.id,
+        link = currentPost.link,
+        dispatch = { url, result ->
+          TwineOverlayLaunchGate.beginHostPause()
+          launchOverlayArticleInDefaultBrowser(context, url) { dispatched ->
+            if (!dispatched) {
+              TwineOverlayLaunchGate.cancelHostPause()
+            }
+            result(dispatched)
+          }
+        },
+        onDispatched = { id ->
+          scope.launch { component.rssRepository.updatePostReadStatus(read = true, id = id) }
+        },
+      )
     }
   }
 
@@ -372,6 +376,115 @@ internal fun resolveOverlayRefreshAnchor(
   return OverlayScrollAnchor(postId = nextPostIds[clampedIndex], index = clampedIndex)
 }
 
+internal fun dispatchOverlayArticle(
+  postId: String,
+  link: String?,
+  dispatch: (String, (Boolean) -> Unit) -> Unit,
+  onDispatched: (String) -> Unit,
+) {
+  val url = validatedOverlayArticleUrl(link) ?: return
+  dispatch(url) { dispatched ->
+    if (dispatched) {
+      onDispatched(postId)
+    }
+  }
+}
+
+internal fun validatedOverlayArticleUrl(link: String?): String? {
+  val candidate = link?.trim().orEmpty()
+  val uri = runCatching { URI(candidate) }.getOrNull() ?: return null
+  if (
+    uri.scheme?.lowercase() !in setOf("http", "https") ||
+      uri.host.isNullOrBlank() ||
+      uri.rawAuthority.isNullOrBlank()
+  ) {
+    return null
+  }
+  return candidate
+}
+
+internal fun launchOverlayArticleInDefaultBrowser(
+  context: Context,
+  url: String,
+  onDispatched: (Boolean) -> Unit,
+) {
+  val packageManager = context.packageManager
+  if (!Settings.canDrawOverlays(context)) {
+    onDispatched(false)
+    return
+  }
+  val browserProbe =
+    Intent(Intent.ACTION_VIEW, BROWSER_PROBE_URL.toUri())
+      .addCategory(Intent.CATEGORY_DEFAULT)
+      .addCategory(Intent.CATEGORY_BROWSABLE)
+  try {
+    val resolvedBrowser =
+      packageManager.resolveActivity(browserProbe, PackageManager.MATCH_DEFAULT_ONLY)
+    if (
+      resolvedBrowser?.activityInfo == null ||
+        resolvedBrowser.activityInfo.packageName == context.packageName
+    ) {
+      onDispatched(false)
+      return
+    }
+    val launchIntent =
+      Intent(Intent.ACTION_VIEW, url.toUri()).apply {
+        addCategory(Intent.CATEGORY_DEFAULT)
+        addCategory(Intent.CATEGORY_BROWSABLE)
+        if (resolvedBrowser.activityInfo.packageName != "android") {
+          component =
+            ComponentName(
+              resolvedBrowser.activityInfo.packageName,
+              resolvedBrowser.activityInfo.name,
+            )
+        }
+        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+      }
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+      val backgroundStartMode =
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.BAKLAVA) {
+          ActivityOptions.MODE_BACKGROUND_ACTIVITY_START_ALLOW_ALWAYS
+        } else {
+          ActivityOptions.MODE_BACKGROUND_ACTIVITY_START_ALLOWED
+        }
+      val creatorOptions =
+        ActivityOptions.makeBasic()
+          .setPendingIntentCreatorBackgroundActivityStartMode(backgroundStartMode)
+          .toBundle()
+      val senderOptions =
+        ActivityOptions.makeBasic()
+          .setPendingIntentBackgroundActivityStartMode(backgroundStartMode)
+          .apply { setPendingIntentBackgroundActivityLaunchAllowed(true) }
+          .toBundle()
+      PendingIntent.getActivity(
+          context,
+          url.hashCode(),
+          launchIntent,
+          PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+          creatorOptions,
+        )
+        .send(
+          context,
+          0,
+          null,
+          { _, _, resultCode, _, _ -> onDispatched(resultCode == 0) },
+          null,
+          null,
+          senderOptions,
+        )
+    } else {
+      context.startActivity(launchIntent)
+      onDispatched(true)
+    }
+  } catch (_: ActivityNotFoundException) {
+    onDispatched(false)
+  } catch (_: PendingIntent.CanceledException) {
+    onDispatched(false)
+  } catch (_: SecurityException) {
+    onDispatched(false)
+  }
+}
+
 internal object TwineOverlayReaderReturnBridge {
   private val listeners = mutableSetOf<() -> Unit>()
 
@@ -384,3 +497,5 @@ internal object TwineOverlayReaderReturnBridge {
     listeners.toList().forEach { it() }
   }
 }
+
+private const val BROWSER_PROBE_URL = "https://example.invalid/"

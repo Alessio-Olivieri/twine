@@ -74,6 +74,7 @@ public class OverlayWindow(
     OverlayPanelView(context, isRtl).apply {
       currentProgress = { panelState.progress }
       onInteractionStarted = ::beginLocalInteraction
+      onVerticalInteractionStarted = ::resumeSettlementAfterVerticalTouch
       onProgressChanged = { applyProgress(it, OWNER_LOCAL) }
       onInteractionEnded = ::settleAfterLocalInteraction
     }
@@ -89,6 +90,8 @@ public class OverlayWindow(
   private var attached = false
   private var initialized = false
   private var interactionOwner = OWNER_IDLE
+  private var settlementTarget = Float.NaN
+  private var interruptedSettlementTarget: Float? = null
   private var hostProgressAnchor = 0f
   private var lastLogMillis = 0L
   private var lastPublishedProgress = Float.NaN
@@ -166,10 +169,10 @@ public class OverlayWindow(
 
       window.setContentView(root)
       window.decorView.setBackgroundColor(Color.TRANSPARENT)
+      window.decorView.visibility = View.GONE
       window.setAttributes(layoutParams)
       windowManager.addView(window.decorView, layoutParams)
       attached = true
-      attachTouchProxy()
     } catch (exception: RuntimeException) {
       cleanupAttachFailure()
       throw exception
@@ -183,6 +186,8 @@ public class OverlayWindow(
     hostProgressAnchor = panelState.progress
     hostVelocityTracker.reset(timestampMs, hostProgressAnchor)
     interactionOwner = OWNER_HOST
+    attachTouchProxy()
+    setTouchProxyEnabled(enabled = true)
     updateTouchability()
   }
 
@@ -239,18 +244,29 @@ public class OverlayWindow(
   }
 
   private fun beginLocalInteraction() {
+    interruptedSettlementTarget =
+      if (springAnimation.isRunning && settlementTarget.isFinite()) settlementTarget else null
     springAnimation.cancel()
     interactionOwner = OWNER_LOCAL
     updateTouchability()
   }
 
+  private fun resumeSettlementAfterVerticalTouch() {
+    interruptedSettlementTarget?.let {
+      interruptedSettlementTarget = null
+      settle(it, 0f)
+    }
+  }
+
   private fun settleAfterLocalInteraction(velocityPerSecond: Float) {
+    if (interactionOwner == OWNER_SETTLE && springAnimation.isRunning) return
     settle(panelState.settleTarget(velocityPerSecond), velocityPerSecond)
   }
 
   private fun settle(targetProgress: Float, velocityPerSecond: Float) {
     if (!attached) return
     interactionOwner = OWNER_SETTLE
+    settlementTarget = targetProgress
     springAnimation.cancel()
     springAnimation.setStartValue(panelState.progress)
     val boundedVelocity =
@@ -313,6 +329,11 @@ public class OverlayWindow(
   }
 
   private fun renderFrame(frame: OverlayPanelFrame) {
+    if (window.decorView.visibility != View.VISIBLE && frame.progress > 0f) {
+      window.decorView.visibility = View.VISIBLE
+    } else if (frame.progress == 0f) {
+      window.decorView.visibility = View.GONE
+    }
     panel.translationX = frame.translationX
     if (!initialized) {
       initialized = true
@@ -324,16 +345,7 @@ public class OverlayWindow(
   private fun updateTouchability() {
     if (!attached) return
     val touchable = panelState.progress >= FULLY_OPEN_THRESHOLD
-    val flags =
-      if (touchable) {
-        layoutParams.flags and
-          WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE.inv() and
-          WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE.inv()
-      } else {
-        layoutParams.flags or
-          WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
-          WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
-      }
+    val flags = overlayInputWindowFlags(layoutParams.flags, touchable)
     if (flags != layoutParams.flags) {
       layoutParams.flags = flags
       windowManager.updateViewLayout(window.decorView, layoutParams)
@@ -343,11 +355,17 @@ public class OverlayWindow(
 
   private fun updateTouchProxy() {
     if (interactionOwner == OWNER_LOCAL) return
-    val ownsPartialPanel =
+    val isPartialOwner =
       (interactionOwner == OWNER_HOST || interactionOwner == OWNER_SETTLE) &&
         panelState.progress > 0f &&
         panelState.progress < FULLY_OPEN_THRESHOLD
-    setTouchProxyEnabled(ownsPartialPanel)
+    val isClosingSettlement = interactionOwner == OWNER_SETTLE && settlementTarget == 0f
+    if (ownsOverlayTouchProxy(panelState.progress, isPartialOwner, isClosingSettlement)) {
+      attachTouchProxy()
+      setTouchProxyEnabled(enabled = true)
+    } else {
+      removeTouchProxy()
+    }
   }
 
   private fun attachTouchProxy() {
@@ -383,11 +401,9 @@ public class OverlayWindow(
 
   private fun setTouchProxyEnabled(enabled: Boolean) {
     val params = touchProxyLayoutParams ?: return
-    val wasEnabled = params.flags and WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE == 0
-    if (wasEnabled == enabled) return
-    params.flags =
-      if (enabled) params.flags and WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE.inv()
-      else params.flags or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
+    val flags = overlayInputWindowFlags(params.flags, enabled)
+    if (flags == params.flags) return
+    params.flags = flags
     windowManager.updateViewLayout(touchProxy, params)
   }
 
@@ -452,3 +468,23 @@ public class OverlayWindow(
     private const val LOG_INTERVAL_MS = 50L
   }
 }
+
+internal fun overlayInputWindowFlags(currentFlags: Int, touchable: Boolean): Int {
+  val flags = currentFlags or WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
+  return if (touchable) {
+    flags and WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE.inv()
+  } else {
+    flags or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
+  }
+}
+
+internal fun ownsOverlayTouchProxy(
+  progress: Float,
+  isPartialOwner: Boolean,
+  isClosingSettlement: Boolean,
+): Boolean {
+  val minimumProgress = if (isClosingSettlement) CLOSE_INPUT_RELEASE_THRESHOLD else Float.MIN_VALUE
+  return isPartialOwner && progress >= minimumProgress
+}
+
+private const val CLOSE_INPUT_RELEASE_THRESHOLD = 0.04f

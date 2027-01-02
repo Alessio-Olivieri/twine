@@ -233,6 +233,10 @@ private fun SettingsContent(
             )
           }
 
+          if (isOverlayPermissionSettingSupported) {
+            item { OverlayPermissionSetting() }
+          }
+
           item {
             SettingsNavigationItem(
               title = stringResource(Res.string.settingsDataAndStorage),

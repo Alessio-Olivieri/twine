@@ -15,9 +15,12 @@
  */
 package dev.sasikanth.rss.reader.overlay.engine
 
+import android.view.WindowManager
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 class OverlayPanelStateTest {
 
@@ -163,6 +166,59 @@ class OverlayPanelStateTest {
     assertEquals(
       OverlayGestureAxis.Undecided,
       resolveOverlayGestureAxis(deltaX = 20f, deltaY = 18f, touchSlop = 8),
+    )
+  }
+
+  @Test
+  fun fullOpenPanelIsTouchableButNeverFocusable() {
+    val flags =
+      overlayInputWindowFlags(
+        WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
+          WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
+          WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE,
+        touchable = true,
+      )
+
+    assertTrue(flags and WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE != 0)
+    assertFalse(flags and WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE != 0)
+  }
+
+  @Test
+  fun hiddenAndRapidTouchTransitionsRestorePassThroughWithoutChangingFocus() {
+    var flags =
+      WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
+        WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
+    repeat(4) {
+      flags = overlayInputWindowFlags(flags, touchable = true)
+      assertFalse(flags and WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE != 0)
+
+      flags = overlayInputWindowFlags(flags, touchable = false)
+      assertTrue(flags and WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE != 0)
+      assertTrue(flags and WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE != 0)
+    }
+  }
+
+  @Test
+  fun closingSettlementReleasesInputBeforeSpringReachesExactZero() {
+    assertFalse(
+      ownsOverlayTouchProxy(progress = 0.02f, isPartialOwner = true, isClosingSettlement = true)
+    )
+    assertTrue(
+      ownsOverlayTouchProxy(progress = 0.04f, isPartialOwner = true, isClosingSettlement = true)
+    )
+  }
+
+  @Test
+  fun hostAndOpeningSettlementKeepImmediateReversalOwnership() {
+    assertTrue(
+      ownsOverlayTouchProxy(
+        progress = Float.MIN_VALUE,
+        isPartialOwner = true,
+        isClosingSettlement = false,
+      )
+    )
+    assertTrue(
+      ownsOverlayTouchProxy(progress = 0.02f, isPartialOwner = true, isClosingSettlement = false)
     )
   }
 }

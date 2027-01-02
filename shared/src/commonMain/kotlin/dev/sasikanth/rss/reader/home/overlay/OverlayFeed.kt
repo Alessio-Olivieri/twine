@@ -70,7 +70,7 @@ import twine.shared.generated.resources.overlaySnapshotFailed
 fun TwineOverlayFeed(
   state: OverlayFeedState,
   appearance: OverlayFeedAppearance,
-  onPostClick: (ResolvedPost, Int) -> Unit,
+  onPostClick: (ResolvedPost) -> Unit,
   onScrollAnchorChange: (OverlayScrollAnchor) -> Unit,
   modifier: Modifier = Modifier,
 ) {
@@ -113,7 +113,7 @@ fun TwineOverlayFeed(
 @Composable
 private fun OverlayFeedContent(
   state: OverlayFeedState,
-  onPostClick: (ResolvedPost, Int) -> Unit,
+  onPostClick: (ResolvedPost) -> Unit,
   onScrollAnchorChange: (OverlayScrollAnchor) -> Unit,
   modifier: Modifier = Modifier,
 ) {
@@ -172,10 +172,10 @@ private fun OverlayFeedContent(
       }
       else -> {
         LazyColumn(modifier = Modifier.fillMaxSize(), state = listState) {
-          itemsIndexed(items = state.posts, key = { _, post -> post.id }) { index, post ->
+          itemsIndexed(items = state.posts, key = { _, post -> post.id }) { _, post ->
             PostListItem(
               item = post,
-              actions = PostItemActions(onClick = { onPostClick(post, index) }),
+              actions = PostItemActions(onClick = { onPostClick(post) }),
               postMetadataConfig = PostMetadataConfig.DEFAULT.copy(showPostActions = false),
               contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp),
               blockImages = true,

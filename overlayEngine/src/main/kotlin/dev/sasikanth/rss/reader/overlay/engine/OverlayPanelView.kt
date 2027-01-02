@@ -26,6 +26,7 @@ internal class OverlayPanelView(context: Context, private val isRtl: Boolean) :
 
   var currentProgress: () -> Float = { 0f }
   var onInteractionStarted: () -> Unit = {}
+  var onVerticalInteractionStarted: () -> Unit = {}
   var onProgressChanged: (Float) -> Unit = {}
   var onInteractionEnded: (Float) -> Unit = {}
 
@@ -35,8 +36,10 @@ internal class OverlayPanelView(context: Context, private val isRtl: Boolean) :
   private var velocityTracker: VelocityTracker? = null
   private var downX = 0f
   private var downY = 0f
+  private var horizontalDownX = 0f
   private var startProgress = 0f
   private var isDraggingHorizontally = false
+  private var hasReportedVerticalInteraction = false
   private var isVerticalGesture = false
 
   override fun dispatchTouchEvent(event: MotionEvent): Boolean {
@@ -51,7 +54,9 @@ internal class OverlayPanelView(context: Context, private val isRtl: Boolean) :
         downY = event.rawY
         startProgress = currentProgress()
         isDraggingHorizontally = false
+        hasReportedVerticalInteraction = false
         isVerticalGesture = false
+        horizontalDownX = downX
         onInteractionStarted()
       }
 
@@ -64,7 +69,7 @@ internal class OverlayPanelView(context: Context, private val isRtl: Boolean) :
             isDraggingHorizontally = true
             return true
           }
-          OverlayGestureAxis.Vertical -> isVerticalGesture = true
+          OverlayGestureAxis.Vertical -> reportVerticalInteraction()
           OverlayGestureAxis.Undecided -> Unit
         }
       }
@@ -85,17 +90,19 @@ internal class OverlayPanelView(context: Context, private val isRtl: Boolean) :
           val dx = event.rawX - downX
           val dy = event.rawY - downY
           when (resolveOverlayGestureAxis(dx, dy, touchSlop)) {
-            OverlayGestureAxis.Horizontal -> isDraggingHorizontally = true
-            OverlayGestureAxis.Vertical -> isVerticalGesture = true
+            OverlayGestureAxis.Horizontal -> {
+              isDraggingHorizontally = true
+            }
+            OverlayGestureAxis.Vertical -> reportVerticalInteraction()
             OverlayGestureAxis.Undecided -> Unit
           }
         }
         if (isDraggingHorizontally) {
           val directionalDistance =
             if (isRtl) {
-              downX - event.rawX
+              horizontalDownX - event.rawX
             } else {
-              event.rawX - downX
+              event.rawX - horizontalDownX
             }
           onProgressChanged(startProgress + directionalDistance / width.coerceAtLeast(1))
         }
@@ -141,5 +148,12 @@ internal class OverlayPanelView(context: Context, private val isRtl: Boolean) :
     velocityTracker = null
     isDraggingHorizontally = false
     isVerticalGesture = false
+  }
+
+  private fun reportVerticalInteraction() {
+    if (hasReportedVerticalInteraction) return
+    hasReportedVerticalInteraction = true
+    isVerticalGesture = true
+    onVerticalInteractionStarted()
   }
 }

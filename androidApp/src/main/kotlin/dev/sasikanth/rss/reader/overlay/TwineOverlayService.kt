@@ -172,7 +172,9 @@ internal class TwineOverlayBinder(
 
   override fun onPause() {
     checkCaller()
-    postMain { window?.close(animated = false) }
+    if (!TwineOverlayLaunchGate.consumeHostPause()) {
+      postMain { window?.close(animated = false) }
+    }
   }
 
   override fun onResume() {
@@ -223,7 +225,9 @@ internal class TwineOverlayBinder(
   override fun setActivityState(flags: Int) {
     checkCaller()
     if (flags and ACTIVITY_STARTED_OR_RESUMED == 0) {
-      postMain { window?.close(animated = false) }
+      if (!TwineOverlayLaunchGate.consumeHostPause()) {
+        postMain { window?.close(animated = false) }
+      }
     }
   }
 
@@ -299,4 +303,27 @@ internal class TwineOverlayBinder(
     private const val ANIMATE_FLAG = 1
     private const val ACTIVITY_STARTED_OR_RESUMED = 3
   }
+}
+
+internal object TwineOverlayLaunchGate {
+  private var expectedAtMs: Long? = null
+
+  @Synchronized
+  fun beginHostPause(nowMs: Long = SystemClock.uptimeMillis()) {
+    expectedAtMs = nowMs
+  }
+
+  @Synchronized
+  fun cancelHostPause() {
+    expectedAtMs = null
+  }
+
+  @Synchronized
+  fun consumeHostPause(nowMs: Long = SystemClock.uptimeMillis()): Boolean {
+    val expectedAtMs = expectedAtMs
+    this.expectedAtMs = null
+    return expectedAtMs != null && nowMs - expectedAtMs in 0..HOST_PAUSE_WINDOW_MS
+  }
+
+  private const val HOST_PAUSE_WINDOW_MS = 5_000L
 }
